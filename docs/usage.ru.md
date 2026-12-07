@@ -210,6 +210,8 @@ members:
       zone: a
 ```
 
+По умолчанию оператор подключается к `members[].host` для probe и для CREATE DATABASE / CREATE USER. Задайте `--connect-host-attribute` или `CONNECT_HOST_ATTRIBUTE` (Helm: `connectHostAttribute`) — имя ключа в `attributes`: если у member значение есть, оператор подключается по нему, иначе по `host`. В status и шаблонах секретов по-прежнему видны `host` и весь `attributes`. Если `tls.serverName` пустой, SNI берётся из адреса подключения.
+
 Дождитесь готовности кластера:
 
 ```bash

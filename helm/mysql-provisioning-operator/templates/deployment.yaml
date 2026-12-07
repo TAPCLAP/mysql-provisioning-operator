@@ -41,6 +41,9 @@ spec:
           args:
             - --health-probe-bind-address=:8081
             - --operator-namespace=$(OPERATOR_NAMESPACE)
+            {{- if .Values.connectHostAttribute }}
+            - --connect-host-attribute={{ .Values.connectHostAttribute }}
+            {{- end }}
             {{- if .Values.leaderElection }}
             - --leader-elect
             {{- end }}
@@ -57,6 +60,10 @@ spec:
               valueFrom:
                 fieldRef:
                   fieldPath: metadata.namespace
+            {{- if .Values.connectHostAttribute }}
+            - name: CONNECT_HOST_ATTRIBUTE
+              value: {{ .Values.connectHostAttribute | quote }}
+            {{- end }}
           ports:
             - name: health
               containerPort: 8081

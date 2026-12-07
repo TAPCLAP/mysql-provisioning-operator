@@ -210,6 +210,8 @@ members:
       zone: a
 ```
 
+By default the operator dials `members[].host` for probes and for CREATE DATABASE / CREATE USER. Set `--connect-host-attribute` or `CONNECT_HOST_ATTRIBUTE` (Helm: `connectHostAttribute`) to an attribute key to dial that value when the member has it; otherwise `host` is still used. Status and secret templates keep exposing `host` and the full `attributes` map. When `tls.serverName` is empty, SNI follows the dial host.
+
 Watch the cluster until it is ready:
 
 ```bash

@@ -47,26 +47,30 @@ type Opener interface {
 }
 
 // SQLOpener opens real MySQL connections.
-type SQLOpener struct{}
+type SQLOpener struct {
+	// ConnectHostAttribute is an optional member attribute key used as the dial host.
+	// When empty, or when the attribute is missing/empty, member.Host is used.
+	ConnectHostAttribute string
+}
+
+// DialHost returns the address the operator should dial for member.
+// When attributeKey is non-empty and member.Attributes[attributeKey] is non-empty,
+// that value is used. Otherwise member.Host is used.
+func DialHost(member mysqlv1alpha1.MySQLMember, attributeKey string) string {
+	if attributeKey != "" {
+		if host := member.Attributes[attributeKey]; host != "" {
+			return host
+		}
+	}
+	return member.Host
+}
 
 // Open dials member and pings it.
-func (SQLOpener) Open(ctx context.Context, member mysqlv1alpha1.MySQLMember, session Session) (DB, error) {
-	cfg := mysqldriver.NewConfig()
-	cfg.User = session.User
-	cfg.Passwd = session.Password
-	cfg.Net = "tcp"
-	cfg.Addr = net.JoinHostPort(member.Host, strconv.Itoa(int(member.AddressPort())))
-	cfg.Timeout = 5 * time.Second
-	cfg.ReadTimeout = 15 * time.Second
-	cfg.WriteTimeout = 15 * time.Second
-	cfg.ParseTime = true
-	cfg.AllowNativePasswords = true
-	cfg.MultiStatements = false
-	tlsConfig, err := session.tlsConfig(member)
+func (o SQLOpener) Open(ctx context.Context, member mysqlv1alpha1.MySQLMember, session Session) (DB, error) {
+	cfg, err := o.config(member, session)
 	if err != nil {
 		return nil, err
 	}
-	cfg.TLS = tlsConfig
 	connector, err := mysqldriver.NewConnector(cfg)
 	if err != nil {
 		return nil, err
@@ -81,6 +85,27 @@ func (SQLOpener) Open(ctx context.Context, member mysqlv1alpha1.MySQLMember, ses
 		return nil, err
 	}
 	return &sqlDB{DB: db}, nil
+}
+
+func (o SQLOpener) config(member mysqlv1alpha1.MySQLMember, session Session) (*mysqldriver.Config, error) {
+	host := DialHost(member, o.ConnectHostAttribute)
+	cfg := mysqldriver.NewConfig()
+	cfg.User = session.User
+	cfg.Passwd = session.Password
+	cfg.Net = "tcp"
+	cfg.Addr = net.JoinHostPort(host, strconv.Itoa(int(member.AddressPort())))
+	cfg.Timeout = 5 * time.Second
+	cfg.ReadTimeout = 15 * time.Second
+	cfg.WriteTimeout = 15 * time.Second
+	cfg.ParseTime = true
+	cfg.AllowNativePasswords = true
+	cfg.MultiStatements = false
+	tlsConfig, err := session.tlsConfig(host)
+	if err != nil {
+		return nil, err
+	}
+	cfg.TLS = tlsConfig
+	return cfg, nil
 }
 
 type sqlDB struct {
@@ -114,14 +139,14 @@ func rejectDropDatabase(query string) error {
 	return nil
 }
 
-func (s Session) tlsConfig(member mysqlv1alpha1.MySQLMember) (*tls.Config, error) {
+func (s Session) tlsConfig(dialHost string) (*tls.Config, error) {
 	if s.TLS == nil || !s.TLS.Enabled() {
 		return nil, nil
 	}
 	cfg := &tls.Config{MinVersion: tls.VersionTLS12}
 	name := s.TLS.ServerName
 	if name == "" {
-		name = member.Host
+		name = dialHost
 	}
 	cfg.ServerName = name
 	switch s.TLS.Mode {

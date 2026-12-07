@@ -15,7 +15,7 @@ import (
 )
 
 func TestTLSConfigDisabled(t *testing.T) {
-	cfg, err := (Session{}).tlsConfig(mysqlv1alpha1.MySQLMember{Host: "db1"})
+	cfg, err := (Session{}).tlsConfig("db1")
 	if err != nil || cfg != nil {
 		t.Fatalf("cfg=%v err=%v", cfg, err)
 	}
@@ -26,7 +26,7 @@ func TestTLSConfigRequired(t *testing.T) {
 	cfg, err := (Session{
 		TLS: &mysqlv1alpha1.ClusterTLS{Mode: mysqlv1alpha1.TLSModeRequired, ServerName: "db.internal"},
 		CA:  certPEM,
-	}).tlsConfig(mysqlv1alpha1.MySQLMember{Host: "db1-1"})
+	}).tlsConfig("db1-1")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -36,15 +36,15 @@ func TestTLSConfigRequired(t *testing.T) {
 	if _, err := (Session{
 		TLS: &mysqlv1alpha1.ClusterTLS{Mode: mysqlv1alpha1.TLSModeRequired},
 		CA:  []byte("not a certificate"),
-	}).tlsConfig(mysqlv1alpha1.MySQLMember{Host: "db1-1"}); err == nil {
+	}).tlsConfig("db1-1"); err == nil {
 		t.Fatal("invalid CA was accepted")
 	}
 }
 
-func TestTLSConfigSkipVerifyUsesMemberHost(t *testing.T) {
+func TestTLSConfigSkipVerifyUsesDialHost(t *testing.T) {
 	cfg, err := (Session{
 		TLS: &mysqlv1alpha1.ClusterTLS{Mode: mysqlv1alpha1.TLSModeSkipVerify},
-	}).tlsConfig(mysqlv1alpha1.MySQLMember{Host: "db1-1.internal"})
+	}).tlsConfig("db1-1.internal")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -59,7 +59,7 @@ func TestTLSConfigClientCertificate(t *testing.T) {
 		TLS:        &mysqlv1alpha1.ClusterTLS{Mode: mysqlv1alpha1.TLSModeRequired},
 		ClientCert: certPEM,
 		ClientKey:  keyPEM,
-	}).tlsConfig(mysqlv1alpha1.MySQLMember{Host: "db1"})
+	}).tlsConfig("db1")
 	if err != nil {
 		t.Fatal(err)
 	}

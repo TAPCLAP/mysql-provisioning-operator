@@ -112,7 +112,8 @@ type MySQLMember struct {
 	// +kubebuilder:validation:Pattern=`^[A-Za-z0-9_.-]+$`
 	Name string `json:"name"`
 
-	// host is the DNS name or address the operator dials.
+	// host is the DNS name or address exposed in status and secret templates.
+	// The operator dials this address unless a connect-host attribute overrides it.
 	// +kubebuilder:validation:MinLength=1
 	// +kubebuilder:validation:MaxLength=253
 	Host string `json:"host"`
@@ -130,6 +131,8 @@ type MySQLMember struct {
 
 	// attributes are named values copied into secret templates and into
 	// status.members and status.master on MySQLDatabase and MySQLUser.
+	// One attribute may also be selected as the operator dial host via
+	// --connect-host-attribute / CONNECT_HOST_ATTRIBUTE.
 	// A key matches ^[A-Za-z][A-Za-z0-9]{0,63}$. A value is at most 253 characters.
 	// +kubebuilder:validation:MaxProperties=16
 	// +kubebuilder:validation:XValidation:rule="self.all(k, k.matches('^[A-Za-z][A-Za-z0-9]{0,63}$') && size(self[k]) <= 253)",message="attribute keys must match ^[A-Za-z][A-Za-z0-9]{0,63}$ and values must be at most 253 characters"

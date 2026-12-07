@@ -39,6 +39,7 @@ import (
 
 	mysqlprovisioningv1alpha1 "github.com/tapclap/mysql-provisioning-operator/api/v1alpha1"
 	"github.com/tapclap/mysql-provisioning-operator/internal/controller"
+	"github.com/tapclap/mysql-provisioning-operator/internal/mysql"
 	"github.com/tapclap/mysql-provisioning-operator/internal/runtimeconfig"
 	webhookv1alpha1 "github.com/tapclap/mysql-provisioning-operator/internal/webhook/v1alpha1"
 	// +kubebuilder:scaffold:imports
@@ -66,6 +67,7 @@ func main() {
 	var secureMetrics bool
 	var enableHTTP2 bool
 	var operatorNamespace string
+	var connectHostAttribute string
 	var tlsOpts []func(*tls.Config)
 	flag.StringVar(&metricsAddr, "metrics-bind-address", "0", "The address the metrics endpoint binds to. "+
 		"Use :8443 for HTTPS or :8080 for HTTP, or leave as 0 to disable the metrics service.")
@@ -86,6 +88,9 @@ func main() {
 		"If set, HTTP/2 will be enabled for the metrics and webhook servers")
 	flag.StringVar(&operatorNamespace, "operator-namespace", "",
 		"Namespace of MySQLCluster and MySQLTenant objects. Defaults to OPERATOR_NAMESPACE or mysql-provisioning-system.")
+	flag.StringVar(&connectHostAttribute, "connect-host-attribute", "",
+		"Member attribute key used as the MySQL dial host when present. Falls back to member host. "+
+			"Defaults to CONNECT_HOST_ATTRIBUTE.")
 	opts := zap.Options{
 		Development: true,
 	}
@@ -100,6 +105,10 @@ func main() {
 		operatorNamespace = runtimeconfig.OperatorNamespace
 	}
 	runtimeconfig.OperatorNamespace = operatorNamespace
+	if connectHostAttribute == "" {
+		connectHostAttribute = os.Getenv("CONNECT_HOST_ATTRIBUTE")
+	}
+	opener := mysql.SQLOpener{ConnectHostAttribute: connectHostAttribute}
 
 	// if the enable-http2 flag is false (the default), http/2 should be disabled
 	// due to its vulnerabilities. More specifically, disabling http/2 will
@@ -201,6 +210,7 @@ func main() {
 		Client:            mgr.GetClient(),
 		Scheme:            mgr.GetScheme(),
 		APIReader:         mgr.GetAPIReader(),
+		Opener:            opener,
 		OperatorNamespace: operatorNamespace,
 	}).SetupWithManager(mgr); err != nil {
 		setupLog.Error(err, "Failed to create controller", "controller", "mysqlcluster")
@@ -210,6 +220,7 @@ func main() {
 		Client:            mgr.GetClient(),
 		Scheme:            mgr.GetScheme(),
 		APIReader:         mgr.GetAPIReader(),
+		Opener:            opener,
 		OperatorNamespace: operatorNamespace,
 	}).SetupWithManager(mgr); err != nil {
 		setupLog.Error(err, "Failed to create controller", "controller", "mysqltenant")
@@ -220,6 +231,7 @@ func main() {
 		Scheme:            mgr.GetScheme(),
 		Recorder:          mgr.GetEventRecorder("mysqldatabase"),
 		APIReader:         mgr.GetAPIReader(),
+		Opener:            opener,
 		OperatorNamespace: operatorNamespace,
 	}).SetupWithManager(mgr); err != nil {
 		setupLog.Error(err, "Failed to create controller", "controller", "mysqldatabase")
@@ -230,6 +242,7 @@ func main() {
 		Scheme:            mgr.GetScheme(),
 		Recorder:          mgr.GetEventRecorder("mysqluser"),
 		APIReader:         mgr.GetAPIReader(),
+		Opener:            opener,
 		OperatorNamespace: operatorNamespace,
 	}).SetupWithManager(mgr); err != nil {
 		setupLog.Error(err, "Failed to create controller", "controller", "mysqluser")

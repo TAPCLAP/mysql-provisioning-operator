@@ -18,6 +18,11 @@ serviceAccount:
 # MySQLCluster and MySQLTenant are read from the release namespace.
 leaderElection: true
 
+# Optional member attribute key used as the MySQL dial host.
+# When set, the operator connects via members[].attributes[<key>] if present,
+# otherwise via members[].host. Empty keeps the default host-only behavior.
+connectHostAttribute: ""
+
 webhook:
   enabled: true
 
